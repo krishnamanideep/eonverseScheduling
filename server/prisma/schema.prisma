@@ -1,0 +1,231 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Project ────────────────────────────────────────────────
+model Project {
+  id          String   @id @default(uuid())
+  name        String
+  type        String   @default("Feature Film")
+  director    String
+  producer    String?
+  status      String   @default("Pre-Production")
+  startDate   DateTime?
+  endDate     DateTime?
+  description String?
+  genre       String?
+  budget      String?
+  format      String   @default("Digital")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  scenes      Scene[]
+  shootDays   ShootDay[]
+  callSheets  CallSheet[]
+  castMembers CastMember[]
+  crewMembers CrewMember[]
+  locations   Location[]
+}
+
+// ─── Scene ──────────────────────────────────────────────────
+model Scene {
+  id                String   @id @default(uuid())
+  projectId         String
+  sceneNumber       String
+  intExt            String   // INT or EXT
+  dayNight          String   // DAY or NIGHT
+  locationId        String?
+  description       String
+  synopsis          String   @default("")
+  props             String[] @default([])
+  wardrobe          String[] @default([])
+  vehicles          String[] @default([])
+  specialEquipment  String[] @default([])
+  pages             Float    @default(1)
+  estimatedDuration Int      @default(30)
+  status            String   @default("Not Started")
+  notes             String   @default("")
+  sortOrder         Int      @default(0)
+
+  // AI-generated
+  aiComplexity        Int?
+  aiSetupTime         Int?
+  aiCoverage          String?
+  aiRiskFactors       String[] @default([])
+  aiMoodTone          String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  location    Location?      @relation(fields: [locationId], references: [id])
+  cast        SceneCast[]
+  shootDays   ShootDayScene[]
+
+  @@unique([projectId, sceneNumber])
+}
+
+// ─── ShootDay ───────────────────────────────────────────────
+model ShootDay {
+  id          String   @id @default(uuid())
+  projectId   String
+  dayNumber   Int
+  date        DateTime
+  unit        String   @default("Main Unit")
+  locationId  String?
+  callTime    String   @default("07:00")
+  wrapTime    String   @default("18:00")
+  status      String   @default("Scheduled")
+  weather     String   @default("")
+  sunrise     String?
+  sunset      String?
+  hospital    String   @default("")
+  parking     String   @default("")
+  notes       String   @default("")
+
+  // AI-generated
+  aiScheduleNotes   String?
+  aiWeatherAdvisory String?
+  aiEstimatedWrap   String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  location    Location?       @relation(fields: [locationId], references: [id])
+  scenes      ShootDayScene[]
+  callSheets  CallSheet[]
+
+  @@unique([projectId, dayNumber])
+}
+
+// ─── CallSheet ──────────────────────────────────────────────
+model CallSheet {
+  id              String   @id @default(uuid())
+  projectId       String
+  shootDayId      String
+  status          String   @default("Draft")
+  generalCallTime String   @default("06:00")
+  notes           String   @default("")
+  advanceSchedule String   @default("")
+  sentAt          DateTime?
+
+  // AI-generated
+  aiSummary     String?
+  aiSafetyNotes String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  shootDay    ShootDay   @relation(fields: [shootDayId], references: [id], onDelete: Cascade)
+  castCalls   CastCall[]
+  crewCalls   CrewCall[]
+}
+
+// ─── CastMember ─────────────────────────────────────────────
+model CastMember {
+  id          String   @id @default(uuid())
+  projectId   String
+  name        String
+  role        String
+  characterDescription String @default("")
+  contactEmail String?
+  phone       String?
+  avatar      String?
+  color       String   @default("#6366f1")
+  agent       String?
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scenes      SceneCast[]
+  castCalls   CastCall[]
+}
+
+// ─── CrewMember ─────────────────────────────────────────────
+model CrewMember {
+  id          String   @id @default(uuid())
+  projectId   String
+  name        String
+  role        String
+  department  String
+  contactEmail String?
+  phone       String?
+  color       String   @default("#10b981")
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+// ─── Location ───────────────────────────────────────────────
+model Location {
+  id          String   @id @default(uuid())
+  projectId   String
+  name        String
+  address     String   @default("")
+  type        String   @default("Studio")
+  contact     String   @default("")
+  notes       String   @default("")
+  parkingInfo String   @default("")
+  permit      Boolean  @default(false)
+  lat         Float?
+  lng         Float?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scenes      Scene[]
+  shootDays   ShootDay[]
+}
+
+// ─── Join Tables ────────────────────────────────────────────
+model SceneCast {
+  sceneId     String
+  castId      String
+  scene       Scene      @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  cast        CastMember @relation(fields: [castId], references: [id], onDelete: Cascade)
+
+  @@id([sceneId, castId])
+}
+
+model ShootDayScene {
+  shootDayId  String
+  sceneId     String
+  sortOrder   Int      @default(0)
+  shootDay    ShootDay @relation(fields: [shootDayId], references: [id], onDelete: Cascade)
+  scene       Scene    @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+
+  @@id([shootDayId, sceneId])
+}
+
+model CastCall {
+  id          String   @id @default(uuid())
+  callSheetId String
+  castId      String
+  callTime    String
+  muCallTime  String   @default("")
+  onSetTime   String   @default("")
+  status      String   @default("Pending")
+  notes       String   @default("")
+
+  callSheet   CallSheet  @relation(fields: [callSheetId], references: [id], onDelete: Cascade)
+  cast        CastMember @relation(fields: [castId], references: [id], onDelete: Cascade)
+}
+
+model CrewCall {
+  id          String   @id @default(uuid())
+  callSheetId String
+  department  String
+  callTime    String
+
+  callSheet   CallSheet @relation(fields: [callSheetId], references: [id], onDelete: Cascade)
+}

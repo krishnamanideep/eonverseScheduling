@@ -1,0 +1,63 @@
+version: '3.9'
+
+services:
+  # ─── MongoDB Database ──────────────────────────────────
+  mongodb:
+    image: mongo:7
+    container_name: eonverse-db-dev
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data_dev:/data/db
+    networks:
+      - eonverse-dev
+
+  # ─── Express API Server (Hot Reload) ───────────────────
+  server:
+    build:
+      context: ../server
+      dockerfile: ../docker/Dockerfile.server
+    container_name: eonverse-api-dev
+    restart: unless-stopped
+    command: npx nodemon src/index.js
+    environment:
+      NODE_ENV: development
+      PORT: 5000
+      MONGODB_URI: mongodb://mongodb:27017/eonverse_scheduling
+      CORS_ORIGIN: http://localhost:5173
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "5000:5000"
+    volumes:
+      - ../server/src:/app/src
+    depends_on:
+      - mongodb
+    networks:
+      - eonverse-dev
+
+  # ─── React Dev Server (Hot Reload) ─────────────────────
+  client:
+    image: node:22-alpine
+    container_name: eonverse-web-dev
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    environment:
+      VITE_API_URL: http://localhost:5000/api
+    ports:
+      - "5173:5173"
+    volumes:
+      - ../client:/app
+      - /app/node_modules
+    depends_on:
+      - server
+    networks:
+      - eonverse-dev
+
+volumes:
+  mongodb_data_dev:
+
+
+networks:
+  eonverse-dev:
+    driver: bridge

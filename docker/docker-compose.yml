@@ -1,0 +1,68 @@
+version: '3.9'
+
+services:
+  # ─── PostgreSQL Database ──────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: eonverse-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-eonverse_scheduling}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - eonverse-net
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U admin -d eonverse_scheduling" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── NestJS API Server ────────────────────────────────
+  server:
+    build:
+      context: ../server
+      dockerfile: ../docker/Dockerfile.server
+    container_name: eonverse-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-password}@postgres:5432/${POSTGRES_DB:-eonverse_scheduling}?schema=public
+      CORS_ORIGIN: http://localhost:3000
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - eonverse-net
+
+  # ─── Next.js Frontend ─────────────────────────────────
+  client:
+    build:
+      context: ../client
+      dockerfile: ../docker/Dockerfile.client
+    container_name: eonverse-web
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - server
+    networks:
+      - eonverse-net
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  eonverse-net:
+    driver: bridge
